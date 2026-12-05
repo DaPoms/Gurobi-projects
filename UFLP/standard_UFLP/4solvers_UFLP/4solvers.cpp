@@ -1,17 +1,18 @@
 //Hexaly Imports
-//#include "optimizer/hexalyoptimizer.h"
-//#include "modeler/hexalymodeler.h"
-//using namespace hexaly;
+#include "optimizer/hexalyoptimizer.h"
+#include "modeler/hexalymodeler.h"
+using namespace hexaly;
 
 //Gurobi import
-#include "gurobi_c++.h"
+//#include "gurobi_c++.h"
 
 //CPLEX import
 //#include <ilcplex/ilocplex.h>
 
 
 //CP-SAT imports + alias'
-/* #include "absl/base/log_severity.h"
+/* 
+#include "absl/base/log_severity.h"
 #include "absl/log/globals.h"
 #include "ortools/base/init_google.h"
 #include "ortools/base/logging.h"
@@ -48,8 +49,13 @@ using namespace operations_research;
 #include <chrono>
 #include <algorithm>
 #include <set>
+#include <cmath>
+
 using namespace std;
 namespace fs = std::filesystem;
+
+double  MS_MIN_ALLOWED_OBJ = 5283.8; // currently doing MS1
+double  MT_MIN_ALLOWED_OBJ = 10069.8;
 
 vector<vector<int>> readWarmStartsCustomerToFacilityMapping(string warmStartFilePath)
 {
@@ -211,8 +217,8 @@ void readUFLPBeasleyForm(string inputFileName, UFLPInstance& UFLP)
     UFLP.fixedPrices = fixedPrices;
 }
 
-
-void runGurobiUFLP(GRBEnv& env, ofstream& excel, UFLPInstance& UFLProblem, const vector<int>& warmStart = {})
+/* 
+void runGurobiUFLP(GRBEnv& env, ofstream& excel, UFLPInstance& UFLProblem, double minAllowedObjFn, const vector<int>& warmStart = {})
 {
         GRBLinExpr objective; // obj is to minimize for UFLP
         GRBModel model(env);      
@@ -298,6 +304,13 @@ void runGurobiUFLP(GRBEnv& env, ofstream& excel, UFLPInstance& UFLProblem, const
  //       }
  
         //
+
+        // TODO: DELETE WHEN DONE, forces obj fn quality
+        //if(minAllowedObjFn != 0)
+        //{
+         //   cout << "Added min obj fn " << minAllowedObjFn << '\n';
+          //  model.addConstr(objective <= minAllowedObjFn);
+        //}
         model.optimize();
         //long long profit{0};
         if(model.get(GRB_IntAttr_SolCount) > 0)
@@ -326,10 +339,10 @@ void runGurobiUFLP(GRBEnv& env, ofstream& excel, UFLPInstance& UFLProblem, const
         else // case of infeasible solution 
         {
             //profit = -1;
-            excel <<  -1 << "," << model.get(GRB_DoubleAttr_Runtime) << endl; 
+            excel << "," << -1 << "," << model.get(GRB_DoubleAttr_Runtime) << endl; 
         } 
 } 
-
+ */
 
 // Converts a flat vector that contains every facility count of elems attributed to the customer (so first facilityCount of elems belongs to the first customer, and so on...) to a 2d vector where each vector is a facility, and all the elements are the service price of each customer for that facility
 vector<vector<double>> convertFlatCustViewToFacility(const UFLPInstance& UFLProblem)
@@ -345,9 +358,9 @@ vector<vector<double>> convertFlatCustViewToFacility(const UFLPInstance& UFLProb
     }
     return ans;
 }
-/* 
+
 // HEXALY IMPLEMENTATION WAS MADE WITH SIGNIFICANT INSPIRATION FROM: https://www.hexaly.com/templates/capacitated-facility-location-problem-cflp
-void runHexalyUFLP(ofstream& excel, UFLPInstance& UFLProblem, vector<int>& warmStart)
+void runHexalyUFLP(ofstream& excel, UFLPInstance& UFLProblem, double minObjFn = 0, vector<int> warmStart = {})
 {
         HexalyOptimizer optimizer; 
         HxModel model = optimizer.getModel();
@@ -385,6 +398,13 @@ void runHexalyUFLP(ofstream& excel, UFLPInstance& UFLProblem, vector<int>& warmS
         
         HxExpression totalCost = model.sum(cost.begin(), cost.end());
         model.minimize(totalCost);
+
+        // max alowed obj fn TODO: Remove this when done
+        if(minObjFn != 0)
+        {
+            model.constraint(totalCost <= minObjFn);
+            cout << "Added max allowed Objective of " << minObjFn << "\n";
+        }
         model.close();
     // All ABOVE is HEXALY template
 
@@ -423,10 +443,13 @@ void runHexalyUFLP(ofstream& excel, UFLPInstance& UFLProblem, vector<int>& warmS
         excel << "," << -1 << "," << optimizer.getStatistics().getRunningTime() << endl;
     }
 }
- */
+
+
+
+
 
  /* 
- void runCplexUFLP(ofstream& excel, UFLPInstance& UFLProblem, const vector<int>& warmStart = vector<int>())
+ void runCplexUFLP(ofstream& excel, UFLPInstance& UFLProblem, double minObjFn = 0, const vector<int>& warmStart = vector<int>())
  {        
         
         IloEnv env;
@@ -471,6 +494,16 @@ void runHexalyUFLP(ofstream& excel, UFLPInstance& UFLProblem, vector<int>& warmS
         for(int i{0}; i < UFLProblem.customerCount; i++) 
             model.add(x[i][f] <= y[f]);
     }
+
+    // Min mipgap TODO remove when done
+    if(minObjFn != 0)
+    {
+        cout << "ADDED min obj of " << minObjFn << '\n';
+        model.add(objective <= minObjFn);
+    }
+
+
+
         IloCplex cplex(model); 
         cplex.setParam(IloCplex::Param::TimeLimit, 3600);
         cplex.setParam(IloCplex::Param::MIP::Tolerances::MIPGap, 0.0001);
@@ -499,6 +532,7 @@ void runHexalyUFLP(ofstream& excel, UFLPInstance& UFLProblem, vector<int>& warmS
             cplex.addMIPStart(serviceDecisionWarmVars, serviceDecisionWarmVals);
         }
  
+        
         double startTime = cplex.getCplexTime();
         IloBool status = cplex.solve();
         double runTime = cplex.getCplexTime() - startTime;
@@ -519,10 +553,10 @@ void runHexalyUFLP(ofstream& excel, UFLPInstance& UFLProblem, vector<int>& warmS
   */
 
 /* 
-void runCpSatUFLP(ofstream& excel, UFLPInstance& UFLProblem, vector<int>& warmStart, long warmStartObj)
+void runCpSatUFLP(ofstream& excel, UFLPInstance& UFLProblem, double minAllowedObj = 0, vector<int> warmStart = vector<int>{})
 {
 
-        int decimalToIntScaling = 1; // 1 for MED and GHOSH, 10000 for M*, Beasley
+        int decimalToIntScaling = 10000; // 1 for MED and GHOSH, 10000 for M*, Beasley
 
         CpModelBuilder model;
         LinearExpr objective; // obj is to minimize for UFLP
@@ -542,11 +576,13 @@ void runCpSatUFLP(ofstream& excel, UFLPInstance& UFLProblem, vector<int>& warmSt
 
         int targetPriceI{0};
         for(int i{0}; i < UFLProblem.customerCount; i++) 
+        {
             for(int f{0}; f < UFLProblem.facilityCount; f++) 
             {
                 int64_t servicePrice = round(UFLProblem.servicePrices[targetPriceI++] * decimalToIntScaling);
                 objective += servicePrice * x[i][f]; // ith customer for fth facilities 
             }
+        }
         for(int f{0}; f < UFLProblem.facilityCount; f++) 
         {  
             int64_t fixedPrice = round(UFLProblem.fixedPrices[f] * decimalToIntScaling);
@@ -575,12 +611,18 @@ void runCpSatUFLP(ofstream& excel, UFLPInstance& UFLProblem, vector<int>& warmSt
     operations_research::sat::SatParameters p;
     p.set_max_time_in_seconds(3600);
     p.set_relative_gap_limit(0.0001);
-    p.set_log_search_progress(true);
+    //p.set_log_search_progress(true);
     //p.set_repair_hint(true);
-    p.set_num_workers(6);
+    p.set_num_workers(4);
+
+    // Sets best MT/MS results
+    if(minAllowedObj != 0)
+    {
+        model.AddLessOrEqual(objective, minAllowedObj * decimalToIntScaling);
+    }
 
     //WARM START CODE
-    if(warmStart.size() != 0)
+   // * / here  if(warmStart.size() != 0)
     {
         model.AddLessOrEqual(objective, warmStartObj);
         for(int c{0}; c < warmStart.size(); c++) // assigning x (customers to facility)
@@ -606,7 +648,7 @@ void runCpSatUFLP(ofstream& excel, UFLPInstance& UFLProblem, vector<int>& warmSt
             }
 
         }
-    }
+    }// * / here
 
     const CpSolverResponse result = SolveWithParameters(model.Build(), p);
     //long long profit{0};
@@ -619,7 +661,7 @@ void runCpSatUFLP(ofstream& excel, UFLPInstance& UFLProblem, vector<int>& warmSt
     else // case of infeasible solution 
     {
         //profit = -1;
-        excel <<  -1 << "," << result.wall_time() << endl; 
+        excel << "," <<  -1 << "," << result.wall_time() << endl; 
     } 
 } 
  */
@@ -702,21 +744,21 @@ void runMpSolver(ofstream& excel, UFLPInstance& UFLProblem)
  */
 int main()
 {
-    ofstream excel("GurobiVers14_MED_3600s_untuned.csv");
+    ofstream excel("HEXALY_MinBestObj_MStar_3600s_untuned.csv");
     //ofstream excel("Cplex_GloverWARMSTART_MED_2000_1000_3600s_untuned.csv");
     excel << "Name" << "," << "Obj Fn" << "," << "Runtime" << "," << "MIPGAP" << '\n';
     
-    GRBEnv env = GRBEnv(true); //Heap version (can change dynamically)
+    //GRBEnv env = GRBEnv(true); //Heap version (can change dynamically)
     //(env).set(GRB_StringParam_WLSAccessID, getenv("GRB_WLSACCESSID"));
     //(env).set(GRB_StringParam_WLSSecret, getenv("GRB_WLSSECRET"));
     //(env).set(GRB_IntParam_LicenseID, stoi(getenv("GRB_LICENSEID")));
-    env.start(); 
+    //env.start(); 
    
     //reading + solving
     //fs::path problemFolderPath = "C:/Users/Pomer/Desktop/Gurobi projects/problems/UFLP/KoerkelGhosh-sym/allghosh";
-    fs::path problemFolderPath = "C:/Users/Pomer/Desktop/Gurobi projects/problems/UFLP/kmedian/allkmedian";
+    //fs::path problemFolderPath = "C:/Users/Pomer/Desktop/Gurobi projects/problems/UFLP/kmedian/allkmedian";
     //fs::path problemFolderPath = "C:/Users/Pomer/Desktop/Gurobi projects/problems/UFLP/beasleyUFLP/all_beasley_problems";
-    //fs::path problemFolderPath = "C:/Users/Pomer/Desktop/Gurobi projects/problems/UFLP/M/allmstar";
+    fs::path problemFolderPath = "C:/Users/Pomer/Desktop/Gurobi projects/problems/UFLP/M/allmstar";
     
     //BAD warm start approach
     //vector<vector<int>> warmStarts = readWarmStartsFacilityOpened("C:/Users/Pomer/Desktop/Gurobi projects/UFLP/warmStarts/Glover/ghosh/");
@@ -729,21 +771,35 @@ int main()
     int i = 0;
     for(const fs::directory_entry& problemPath : fs::recursive_directory_iterator(problemFolderPath))
     {
-        /* if(i != 1)
+        if(i < 20) // make sure to return to 20
         {
             i++;
             continue;
-        } */
+        }
         UFLPInstance UFLP;
-        //readUFLPBeasleyForm(problemPath.path().string(), UFLP); // Used for M* and Beasley datasets 
-        readUFLPSimpleForm(problemPath.path().string(), UFLP); // Used for Ghosh and MED datasets
+        readUFLPBeasleyForm(problemPath.path().string(), UFLP); // Used for M* and Beasley datasets 
+        //readUFLPSimpleForm(problemPath.path().string(), UFLP); // Used for Ghosh and MED datasets
         excel << problemPath.path().filename().stem().string();
         std::cout << "Started\n";
         //runGurobiUFLP(env, excel, UFLP, warmStartByCustomer[i]);
-        runGurobiUFLP(env, excel, UFLP);
+        //runGurobiUFLP(env, excel, UFLP);
         //runHexalyUFLP(excel, UFLP, warmStartByCustomer[i]);
         //runCplexUFLP(excel, UFLP, warmStartByCustomer[i]);
-        //runCpSatUFLP(excel, UFLP, warmStartByCustomer[i], warmStartObjFnsMED[i]);
+        if(i == 20)
+        {
+            //runCpSatUFLP(excel, UFLP, MS_MIN_ALLOWED_OBJ);
+            //runGurobiUFLP(env, excel, UFLP, MS_MIN_ALLOWED_OBJ);
+            //runCplexUFLP(excel, UFLP, MS_MIN_ALLOWED_OBJ);
+            runHexalyUFLP(excel, UFLP, MS_MIN_ALLOWED_OBJ);
+        }
+        else
+        {
+            //runCpSatUFLP(excel, UFLP, MT_MIN_ALLOWED_OBJ);
+            //runGurobiUFLP(env, excel, UFLP, MT_MIN_ALLOWED_OBJ);
+            //runCplexUFLP(excel, UFLP, MT_MIN_ALLOWED_OBJ);
+            runHexalyUFLP(excel, UFLP, MT_MIN_ALLOWED_OBJ);
+        }
+
         i++;
         //runMpSolver(excel, UFLP);
         std::cout << "Ended\n";
