@@ -1,0 +1,3 @@
+Result_of_inst : ga500b-3
+ The best cost = 537921.0 CPU to fin 0.27 Runnig time = 3.951
+ Solution = [166, 189, 94, 431, 303, 370, 326, 340, 185, 290, 187, 241, 92, 393, 474, 300, 36, 66]

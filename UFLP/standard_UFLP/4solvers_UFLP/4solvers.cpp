@@ -218,7 +218,7 @@ void readUFLPBeasleyForm(string inputFileName, UFLPInstance& UFLP)
 }
 
 /* 
-void runGurobiUFLP(GRBEnv& env, ofstream& excel, UFLPInstance& UFLProblem, double minAllowedObjFn, const vector<int>& warmStart = {})
+void runGurobiUFLP(GRBEnv& env, ofstream& excel, UFLPInstance& UFLProblem, const vector<int>& warmStart = {})
 {
         GRBLinExpr objective; // obj is to minimize for UFLP
         GRBModel model(env);      
@@ -284,26 +284,29 @@ void runGurobiUFLP(GRBEnv& env, ofstream& excel, UFLPInstance& UFLProblem, doubl
         //exit(0);
 
 
-        // load warm start, only in terms of the facilities to be opened
-        // NEW WARM START APPROACH
+        // Warm start approaches // 
+
+        ////////////////////////// NEW WARM START APPROACH //////////////////////////
          for(int i{0}; i < warmStart.size(); i++) //only ordered this way to play around better with my servicePrices variable, which is made in customer order, not facility
             x[i][warmStart[i]].set(GRB_DoubleAttr_Start, 1.0);
 
-    //     OLD WARM START APPROACH
-       // if(warmStart.size() != 0)
-       // {
+        ////////////////////////////////////////////////////
+
+        // OLD WARM START APPROACH //////////////////////////
+        //if(warmStart.size() != 0)
+        //{
         //    for(int i{0}; i < y.size(); i++)
-      //      {
-    //            y[i].set(GRB_DoubleAttr_Start, 0.0);
-  //          }
-//
-         //   for(int openedFacility : warmStart)
-       //     {
-     //           y[openedFacility - 1].set(GRB_DoubleAttr_Start, 1.0);
-   //         }
- //       }
+        //    {
+        //        y[i].set(GRB_DoubleAttr_Start, 0.0);
+        //    }
+
+        //    for(int openedFacility : warmStart)
+        //    {
+        //        y[openedFacility - 1].set(GRB_DoubleAttr_Start, 1.0);
+        //    }
+        //}
  
-        //
+        ///////////////////////////////////////////////////
 
         // TODO: DELETE WHEN DONE, forces obj fn quality
         //if(minAllowedObjFn != 0)
@@ -312,29 +315,25 @@ void runGurobiUFLP(GRBEnv& env, ofstream& excel, UFLPInstance& UFLProblem, doubl
           //  model.addConstr(objective <= minAllowedObjFn);
         //}
         model.optimize();
-        //long long profit{0};
         if(model.get(GRB_IntAttr_SolCount) > 0)
         {
-            //excel << "," <<  profit << "," << model.get(GRB_DoubleAttr_Runtime) << "," << model.get(GRB_DoubleAttr_MIPGap) << endl; 
             excel << "," << std::setprecision(4) << std::fixed <<  model.get(GRB_DoubleAttr_ObjVal) << "," << model.get(GRB_DoubleAttr_Runtime) << "," << model.get(GRB_DoubleAttr_MIPGap) << endl; 
-            // output warm start of each customers decided on facility //
+            //////////// output warm start of each customers decided on facility /////////////// USED for converting bad warm start to good warm start
              
             //excel << '[';
             //for(int c{0}; c < UFLProblem.customerCount; c++) //only ordered this way to play around better with my servicePrices variable, which is made in customer order, not facility
             //{
                 //for(int f{0}; f < UFLProblem.facilityCount; f++)
                //{
-                   // if(x[c][f].get(GRB_DoubleAttr_X) == 1.0)
-                   // {
-                      //  excel << "," << f << " ";
-                     //   break;
-                    //}
-
-              //  }
-             //   
+                  //  if(x[c][f].get(GRB_DoubleAttr_X) == 1.0)
+                 //   {
+                //        excel << "," << f << " ";
+               //         break;
+              //      }
+             //   }
             //}
             //excel << ']' << endl; 
-            
+            /////////////////////////////////////////////////////////////////////////////////////
         }
         else // case of infeasible solution 
         {
@@ -360,7 +359,7 @@ vector<vector<double>> convertFlatCustViewToFacility(const UFLPInstance& UFLProb
 }
 
 // HEXALY IMPLEMENTATION WAS MADE WITH SIGNIFICANT INSPIRATION FROM: https://www.hexaly.com/templates/capacitated-facility-location-problem-cflp
-void runHexalyUFLP(ofstream& excel, UFLPInstance& UFLProblem, double minObjFn = 0, vector<int> warmStart = {})
+void runHexalyUFLP(ofstream& excel, UFLPInstance& UFLProblem, vector<int> warmStart = {})
 {
         HexalyOptimizer optimizer; 
         HxModel model = optimizer.getModel();
@@ -400,17 +399,17 @@ void runHexalyUFLP(ofstream& excel, UFLPInstance& UFLProblem, double minObjFn = 
         model.minimize(totalCost);
 
         // max alowed obj fn TODO: Remove this when done
-        if(minObjFn != 0)
-        {
-            model.constraint(totalCost <= minObjFn);
-            cout << "Added max allowed Objective of " << minObjFn << "\n";
-        }
+        //if(minObjFn != 0)
+        //{
+        //    model.constraint(totalCost <= minObjFn);
+        //    cout << "Added max allowed Objective of " << minObjFn << "\n";
+        //}
         model.close();
     // All ABOVE is HEXALY template
 
     optimizer.getParam().setGapLimit(0.0001);
     optimizer.getParam().setTimeLimit(3600); 
-    // load warm start, only in terms of the facilities to be opened
+    // load warm start, adding customer int IDs to the facility they use
 
     if(warmStart.size() != 0)
     {
@@ -744,7 +743,7 @@ void runMpSolver(ofstream& excel, UFLPInstance& UFLProblem)
  */
 int main()
 {
-    ofstream excel("HEXALY_MinBestObj_MStar_3600s_untuned.csv");
+    ofstream excel("Hexaly_gloverWarm_GhoshASYM_3600s_untuned.csv");
     //ofstream excel("Cplex_GloverWARMSTART_MED_2000_1000_3600s_untuned.csv");
     excel << "Name" << "," << "Obj Fn" << "," << "Runtime" << "," << "MIPGAP" << '\n';
     
@@ -756,49 +755,57 @@ int main()
    
     //reading + solving
     //fs::path problemFolderPath = "C:/Users/Pomer/Desktop/Gurobi projects/problems/UFLP/KoerkelGhosh-sym/allghosh";
+    fs::path problemFolderPath = "C:/Users/Pomer/Desktop/Gurobi projects/problems/UFLP/KoerkelGhosh-asym/allghosh_asym";
     //fs::path problemFolderPath = "C:/Users/Pomer/Desktop/Gurobi projects/problems/UFLP/kmedian/allkmedian";
     //fs::path problemFolderPath = "C:/Users/Pomer/Desktop/Gurobi projects/problems/UFLP/beasleyUFLP/all_beasley_problems";
-    fs::path problemFolderPath = "C:/Users/Pomer/Desktop/Gurobi projects/problems/UFLP/M/allmstar";
+    //fs::path problemFolderPath = "C:/Users/Pomer/Desktop/Gurobi projects/problems/UFLP/M/allmstar";
     
     //BAD warm start approach
     //vector<vector<int>> warmStarts = readWarmStartsFacilityOpened("C:/Users/Pomer/Desktop/Gurobi projects/UFLP/warmStarts/Glover/ghosh/");
+    //vector<vector<int>> warmStarts = readWarmStartsFacilityOpened("C:/Users/Pomer/Desktop/Gurobi projects/UFLP/warmStarts/Glover/ghosh_asym");
     //vector<vector<int>> warmStarts = readWarmStartsFacilityOpened("C:/Users/Pomer/Desktop/Gurobi projects/UFLP/warmStarts/Glover/MED"); 
 
     //GOOD warm start approach
-    //vector<vector<int>> warmStartByCustomer = readWarmStartsCustomerToFacilityMapping("C:/Users/Pomer/Desktop/Gurobi projects/UFLP/warmStarts/Glover/ghosh/Ghosh_WarmStartCustomerToFacilityMapping.csv");
+    //vector<vector<int>> warmStartByCustomer = readWarmStartsCustomerToFacilityMapping("C:/Users/Pomer/Desktop/Gurobi projects/UFLP/warmStarts/Glover/ghosh_sym/Ghosh_WarmStartCustomerToFacilityMapping.csv");
+    vector<vector<int>> warmStartByCustomer = readWarmStartsCustomerToFacilityMapping("C:/Users/Pomer/Desktop/Gurobi projects/UFLP/warmStarts/Glover/ghosh_asym/Ghosh_asym_WarmStartCustomerToFacilityMapping.csv");
     //vector<vector<int>> warmStartByCustomer = readWarmStartsCustomerToFacilityMapping("C:/Users/Pomer/Desktop/Gurobi projects/UFLP/warmStarts/Glover/MED/MED_WarmStartCustomerToFacilityMapping.csv");
     //vector<long> warmStartObjFnsMED = {326790, 607878, 220560, 2000801, 866454, 335002, 2558118, 1122805, 437693, 3099907, 1347516, 534506, 3570766, 1602345, 643797, 798577, 326790, 99169};
     int i = 0;
     for(const fs::directory_entry& problemPath : fs::recursive_directory_iterator(problemFolderPath))
     {
-        if(i < 20) // make sure to return to 20
+       /*  if(i < 9)
         {
             i++;
             continue;
-        }
+        } */
         UFLPInstance UFLP;
-        readUFLPBeasleyForm(problemPath.path().string(), UFLP); // Used for M* and Beasley datasets 
-        //readUFLPSimpleForm(problemPath.path().string(), UFLP); // Used for Ghosh and MED datasets
+        //readUFLPBeasleyForm(problemPath.path().string(), UFLP); // Used for M* and Beasley datasets 
+        readUFLPSimpleForm(problemPath.path().string(), UFLP); // Used for Ghosh and MED datasets
         excel << problemPath.path().filename().stem().string();
         std::cout << "Started\n";
         //runGurobiUFLP(env, excel, UFLP, warmStartByCustomer[i]);
         //runGurobiUFLP(env, excel, UFLP);
-        //runHexalyUFLP(excel, UFLP, warmStartByCustomer[i]);
+
+
+        runHexalyUFLP(excel, UFLP, warmStartByCustomer[i]);
+        //runHexalyUFLP(excel, UFLP);
+
+
         //runCplexUFLP(excel, UFLP, warmStartByCustomer[i]);
-        if(i == 20)
-        {
+        //if(i == 20)
+        //{
             //runCpSatUFLP(excel, UFLP, MS_MIN_ALLOWED_OBJ);
             //runGurobiUFLP(env, excel, UFLP, MS_MIN_ALLOWED_OBJ);
             //runCplexUFLP(excel, UFLP, MS_MIN_ALLOWED_OBJ);
-            runHexalyUFLP(excel, UFLP, MS_MIN_ALLOWED_OBJ);
-        }
-        else
-        {
+            //runHexalyUFLP(excel, UFLP, MS_MIN_ALLOWED_OBJ);
+        //}
+        //else
+        //{
             //runCpSatUFLP(excel, UFLP, MT_MIN_ALLOWED_OBJ);
             //runGurobiUFLP(env, excel, UFLP, MT_MIN_ALLOWED_OBJ);
             //runCplexUFLP(excel, UFLP, MT_MIN_ALLOWED_OBJ);
-            runHexalyUFLP(excel, UFLP, MT_MIN_ALLOWED_OBJ);
-        }
+            //runHexalyUFLP(excel, UFLP, MT_MIN_ALLOWED_OBJ);
+        //}
 
         i++;
         //runMpSolver(excel, UFLP);
@@ -821,3 +828,6 @@ int main()
 
 
 // Note to self: Even when using license file, must call env.start() for configuration to be applied
+
+// Todo: Ghosh_asym on CPLEX, CP-SAT, Hexaly. Warm and cold start
+

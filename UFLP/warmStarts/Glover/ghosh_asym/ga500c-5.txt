@@ -1,0 +1,3 @@
+Result_of_inst : ga500c-5
+ The best cost = 621313.0 CPU to fin 0.315 Runnig time = 2.341
+ Solution = [259, 360, 4, 183, 75, 491]

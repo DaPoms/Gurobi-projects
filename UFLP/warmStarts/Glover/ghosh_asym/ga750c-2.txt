@@ -1,0 +1,3 @@
+Result_of_inst : ga750c-2
+ The best cost = 899651.0 CPU to fin 4.33 Runnig time = 7.351
+ Solution = [170, 235, 1, 237, 590, 564, 182]

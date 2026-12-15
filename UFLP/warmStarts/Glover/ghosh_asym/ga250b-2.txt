@@ -1,0 +1,3 @@
+Result_of_inst : ga250b-2
+ The best cost = 275141.0 CPU to fin 0.184 Runnig time = 0.706
+ Solution = [103, 191, 55, 158, 88, 141, 213, 211, 37, 135, 231]
